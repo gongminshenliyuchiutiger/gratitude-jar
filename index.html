@@ -1,0 +1,1468 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>感恩罐｜GratitudeJar</title>
+  
+  <!-- Font Awesome 圖示庫 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <!-- Google Fonts 質感字體 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@500;800&display=swap" rel="stylesheet">
+  
+  <!-- SheetJS 用於 Excel 匯入匯出 -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <style>
+    :root {
+      --primary-brown: #664b30;
+      --accent-gold: #c69055;
+      --light-beige: #fdfaf5;
+      --jar-border: #bce2e6;
+      --jar-bg: linear-gradient(135deg, rgba(255, 255, 255, 0.85) 0%, rgba(200, 235, 239, 0.5) 100%);
+      --label-border: #dfb282;
+      --label-bg: #fffefa;
+      --text-pink: #bf567d;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Noto Sans TC', sans-serif;
+    }
+
+    body {
+      background-color: #faf6ee;
+      color: var(--primary-brown);
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+      align-items: center;
+      padding: 20px;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    /* 漂浮背景容器 */
+    #floating-bg {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: -2;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    /* 漂浮圖示 (Font Awesome 渲染) */
+    .float-item {
+      position: absolute;
+      font-size: var(--size);
+      color: var(--color);
+      animation: floatUp var(--duration) linear infinite;
+      bottom: -80px;
+      user-select: none;
+      display: inline-block;
+    }
+
+    @keyframes floatUp {
+      0% {
+        transform: translateY(0) translateX(0) rotate(0deg);
+      }
+      100% {
+        transform: translateY(-125vh) translateX(var(--drift)) rotate(var(--rotation));
+      }
+    }
+
+    /* 滿版彩帶 Canvas */
+    #confetti-canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 10001;
+    }
+
+    /* 主容器 */
+    .app-container {
+      width: 100%;
+      max-width: 880px;
+      background-color: rgba(255, 255, 255, 0.94);
+      border-radius: 32px;
+      box-shadow: 0 16px 48px rgba(112, 83, 53, 0.08), 0 4px 10px rgba(112, 83, 53, 0.02);
+      padding: 45px 35px;
+      margin-top: 20px;
+      margin-bottom: 40px;
+      position: relative;
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.8);
+    }
+
+    /* 標題區域 */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      margin-bottom: 25px;
+    }
+
+    .header-icon {
+      font-size: 2.5rem;
+      color: var(--accent-gold);
+      filter: drop-shadow(0 2px 4px rgba(198, 144, 85, 0.25));
+    }
+
+    .header-title {
+      font-size: 2.1rem;
+      font-weight: 700;
+      color: var(--primary-brown);
+      letter-spacing: 0.5px;
+    }
+
+    .subtitle {
+      font-size: 1.1rem;
+      text-align: center;
+      margin-bottom: 40px;
+      font-weight: 500;
+      color: #8c7358;
+    }
+
+    /* 主要互動網格 */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr 240px;
+      gap: 40px;
+      align-items: center;
+      margin-bottom: 35px;
+    }
+
+    @media (max-width: 720px) {
+      .main-grid {
+        grid-template-columns: 1fr;
+        gap: 40px;
+      }
+    }
+
+    /* 左側輸入表單 */
+    .form-column {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .input-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .input-label {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--primary-brown);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .input-box {
+      width: 100%;
+      border: 1.5px solid #e1d6c3;
+      border-radius: 16px;
+      padding: 14px 20px;
+      font-size: 1.05rem;
+      color: var(--primary-brown);
+      background-color: #ffffff;
+      outline: none;
+      transition: all 0.3s cubic-bezier(0.165, 0.84, 0.44, 1);
+    }
+
+    .input-box:focus {
+      border-color: var(--accent-gold);
+      box-shadow: 0 0 0 4px rgba(198, 144, 85, 0.12);
+      background-color: #fffdfb;
+    }
+
+    .input-box::placeholder {
+      color: #cabcb0;
+    }
+
+    /* 投入按鈕 */
+    .btn-submit {
+      width: 100%;
+      border: 2px dashed var(--label-border);
+      background-color: var(--light-beige);
+      color: var(--primary-brown);
+      font-size: 1.15rem;
+      font-weight: 700;
+      padding: 16px;
+      border-radius: 20px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      transition: all 0.25s ease;
+      margin-top: 10px;
+      box-shadow: 0 4px 8px rgba(112, 83, 53, 0.02);
+    }
+
+    .btn-submit:hover {
+      background-color: #f6ebd6;
+      border-color: var(--accent-gold);
+      transform: translateY(-2px);
+      box-shadow: 0 6px 14px rgba(112, 83, 53, 0.05);
+    }
+
+    .btn-submit:active {
+      transform: translateY(1px);
+    }
+
+    /* 右側感恩罐 */
+    .jar-wrapper {
+      position: relative;
+      width: 220px;
+      height: 290px;
+      margin: 0 auto;
+      cursor: pointer;
+      transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      animation: floatJar 4.5s ease-in-out infinite;
+    }
+
+    @keyframes floatJar {
+      0% { transform: translateY(0px); }
+      50% { transform: translateY(-7px); }
+      100% { transform: translateY(0px); }
+    }
+
+    .jar-wrapper:hover {
+      transform: scale(1.05) translateY(-3px);
+    }
+
+    /* 罐蓋 */
+    .jar-cap {
+      width: 80px;
+      height: 26px;
+      background: linear-gradient(180deg, #bfa080 0%, #8c6a46 100%);
+      border-radius: 8px 8px 3px 3px;
+      margin: 0 auto -2px auto;
+      position: relative;
+      z-index: 2;
+      box-shadow: 0 3px 6px rgba(0, 0, 0, 0.1);
+    }
+
+    /* 罐身 (優化晶瑩感) */
+    .jar-body {
+      width: 200px;
+      height: 264px;
+      border: 4px solid var(--jar-border);
+      background: var(--jar-bg);
+      border-radius: 55px 55px 45px 45px;
+      margin: 0 auto;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 
+        inset 0 0 25px rgba(255, 255, 255, 0.8),
+        inset 0 -15px 30px rgba(188, 226, 230, 0.5),
+        0 12px 30px rgba(112, 83, 53, 0.08);
+      backdrop-filter: blur(1.5px);
+    }
+
+    /* 標籤 */
+    .jar-label {
+      width: 135px;
+      height: 100px;
+      border: 2px dashed var(--label-border);
+      background-color: var(--label-bg);
+      border-radius: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 10px;
+      text-align: center;
+      user-select: none;
+      box-shadow: 0 4px 10px rgba(112, 83, 53, 0.04);
+    }
+
+    .jar-label-title {
+      color: var(--primary-brown);
+      font-size: 1.15rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+      letter-spacing: 1px;
+    }
+
+    .jar-label-count {
+      color: var(--text-pink);
+      font-size: 1.05rem;
+      font-weight: 700;
+    }
+
+    /* 飛入信封特效元素 */
+    .flying-note {
+      position: fixed;
+      font-size: 2rem;
+      color: var(--accent-gold);
+      z-index: 10000;
+      pointer-events: none;
+      transition: all 0.8s cubic-bezier(0.25, 1, 0.5, 1);
+      transform: scale(1.2) rotate(0deg);
+      opacity: 1;
+      filter: drop-shadow(0 4px 8px rgba(0,0,0,0.15));
+    }
+
+    /* 下方功能按鈕 */
+    .action-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 15px;
+      justify-content: center;
+      margin-top: 35px;
+      margin-bottom: 25px;
+    }
+
+    .btn-action {
+      border: 2px dashed #e1d6c3;
+      background-color: var(--light-beige);
+      color: var(--primary-brown);
+      font-size: 0.95rem;
+      font-weight: 700;
+      padding: 14px 22px;
+      border-radius: 18px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-width: 130px;
+      transition: all 0.2s ease;
+    }
+
+    .btn-action:hover {
+      background-color: #f6ebd6;
+      border-color: var(--accent-gold);
+      transform: translateY(-2px);
+    }
+
+    .btn-action i {
+      font-size: 1.3rem;
+      color: var(--accent-gold);
+    }
+
+    /* 提示工具 */
+    .info-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      font-size: 0.95rem;
+      color: #947e68;
+      background-color: #faf7ef;
+      padding: 12px 20px;
+      border-radius: 30px;
+      text-align: center;
+      line-height: 1.4;
+      border: 1px solid #f2ebd9;
+    }
+
+    .info-bar i {
+      font-size: 1.1rem;
+      color: var(--accent-gold);
+    }
+
+    /* 頁尾 */
+    .site-footer {
+      margin-top: auto;
+      padding: 25px 10px;
+      text-align: center;
+      width: 100%;
+    }
+
+    .fb-link-container {
+      margin-bottom: 12px;
+    }
+
+    .fb-link {
+      color: #4b69a8;
+      text-decoration: none;
+      font-size: 0.95rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: color 0.2s;
+    }
+
+    .fb-link:hover {
+      color: #3b5998;
+      text-decoration: underline;
+    }
+
+    .fb-link i {
+      font-size: 1.3rem;
+    }
+
+    .copyright {
+      font-size: 0.85rem;
+      color: #aba091;
+      letter-spacing: 0.5px;
+    }
+
+    /* ==================== 彈出視窗（Modals） ==================== */
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(48, 38, 29, 0.4);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 10000;
+      backdrop-filter: blur(4px);
+    }
+
+    .modal-box {
+      background: #ffffff;
+      border-radius: 28px;
+      width: 90%;
+      max-width: 500px;
+      padding: 35px;
+      box-shadow: 0 24px 56px rgba(48, 38, 29, 0.15);
+      position: relative;
+      animation: modalScaleUp 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+      border: 1px solid rgba(225, 214, 195, 0.5);
+    }
+
+    @keyframes modalScaleUp {
+      from { transform: scale(0.95); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+
+    .modal-title {
+      font-size: 1.4rem;
+      font-weight: 700;
+      margin-bottom: 15px;
+      text-align: center;
+      color: var(--primary-brown);
+      letter-spacing: 1px;
+    }
+
+    /* 極簡質感手揉卡紙 */
+    .note-paper {
+      background: #ffffff;
+      border-top: 4px solid var(--accent-gold);
+      border-radius: 16px;
+      padding: 28px;
+      margin: 25px 0;
+      box-shadow: 
+        0 10px 30px rgba(112, 83, 53, 0.05),
+        0 1px 3px rgba(0,0,0,0.03);
+      position: relative;
+      border-bottom: 1px solid rgba(112, 83, 53, 0.06);
+    }
+
+    .note-author {
+      font-family: 'Noto Serif TC', serif;
+      font-weight: 800;
+      font-size: 1.25rem;
+      color: var(--text-pink);
+      margin-bottom: 14px;
+      border-bottom: 1px dashed rgba(112, 83, 53, 0.12);
+      padding-bottom: 8px;
+      display: inline-block;
+    }
+
+    .note-text {
+      font-family: 'Noto Serif TC', serif;
+      font-weight: 500;
+      font-size: 1.2rem;
+      color: #3d3023;
+      line-height: 1.7;
+      word-break: break-all;
+    }
+
+    .note-date {
+      text-align: right;
+      font-size: 0.85rem;
+      color: #9c8a78;
+      margin-top: 15px;
+    }
+
+    .modal-buttons {
+      display: flex;
+      justify-content: center;
+      gap: 15px;
+      margin-top: 25px;
+    }
+
+    .btn-close, .btn-secondary {
+      padding: 12px 26px;
+      border-radius: 24px;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 0.95rem;
+      transition: all 0.2s;
+    }
+
+    .btn-close {
+      background-color: var(--primary-brown);
+      color: white;
+      border: none;
+      box-shadow: 0 4px 12px rgba(112, 83, 53, 0.15);
+    }
+
+    .btn-close:hover {
+      background-color: #4e3820;
+      transform: translateY(-1px);
+    }
+
+    .btn-secondary {
+      background-color: #ffffff;
+      border: 1.5px solid #e1d6c3;
+      color: var(--primary-brown);
+    }
+
+    .btn-secondary:hover {
+      background-color: var(--light-beige);
+      border-color: var(--accent-gold);
+    }
+
+    /* 管理卡片列表 */
+    .card-list-container {
+      max-height: 320px;
+      overflow-y: auto;
+      margin: 20px 0;
+      padding-right: 8px;
+    }
+
+    .card-list-container::-webkit-scrollbar {
+      width: 6px;
+    }
+    .card-list-container::-webkit-scrollbar-track {
+      background: #fdfaf2;
+      border-radius: 10px;
+    }
+    .card-list-container::-webkit-scrollbar-thumb {
+      background: #dcd0be;
+      border-radius: 10px;
+    }
+
+    .card-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px;
+      border-bottom: 1px dashed #e6dec9;
+      gap: 15px;
+      transition: background-color 0.2s;
+    }
+
+    .card-item:hover {
+      background-color: #fffdf9;
+    }
+
+    .card-item-content {
+      flex: 1;
+    }
+
+    .card-item-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .card-item-name {
+      font-weight: 700;
+      color: var(--text-pink);
+      font-size: 0.95rem;
+    }
+
+    .card-item-text {
+      font-size: 0.95rem;
+      color: #3d3023;
+      word-break: break-all;
+    }
+
+    .card-item-date {
+      font-size: 0.8rem;
+      color: #a39587;
+      margin-top: 4px;
+    }
+
+    .card-item-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .btn-edit-item {
+      background: none;
+      border: none;
+      color: var(--accent-gold);
+      cursor: pointer;
+      font-size: 1.1rem;
+      padding: 6px;
+      transition: color 0.2s;
+    }
+
+    .btn-edit-item:hover {
+      color: #bfa054;
+    }
+
+    .btn-delete {
+      background: none;
+      border: none;
+      color: #d9534f;
+      cursor: pointer;
+      font-size: 1.1rem;
+      padding: 6px;
+      transition: color 0.2s;
+    }
+
+    .btn-delete:hover {
+      color: #c9302c;
+    }
+
+    /* ==========================================================
+       吉祥物樣式 (霓虹彩色發光抖動 + 拖曳)
+       ========================================================== */
+    .mascot-container {
+      position: fixed;
+      left: 30px;
+      bottom: 30px;
+      width: 105px;
+      height: 105px;
+      z-index: 9999;
+      cursor: grab;
+      user-select: none;
+      -webkit-user-drag: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .mascot-container img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      pointer-events: none;
+    }
+
+    .mascot-container:hover {
+      animation: shake 0.5s infinite, neon-glow 2.5s infinite linear;
+      cursor: grab;
+    }
+
+    .mascot-container:active {
+      cursor: grabbing;
+    }
+
+    .mascot-fallback {
+      width: 90px;
+      height: 90px;
+      background: linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%);
+      border-radius: 50%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.15);
+      border: 3px solid #ffffff;
+      color: #ffffff;
+    }
+
+    @keyframes shake {
+      0% { transform: translate(0, 0) rotate(0deg); }
+      10% { transform: translate(-2px, -1px) rotate(-1deg); }
+      20% { transform: translate(-1px, 1px) rotate(1deg); }
+      30% { transform: translate(1px, -1px) rotate(0deg); }
+      40% { transform: translate(-1px, 1px) rotate(-1deg); }
+      50% { transform: translate(2px, -1px) rotate(1deg); }
+      60% { transform: translate(-1px, 1px) rotate(0deg); }
+      70% { transform: translate(1px, -1px) rotate(1deg); }
+      80% { transform: translate(-1px, 1px) rotate(-1deg); }
+      90% { transform: translate(1px, -1px) rotate(0deg); }
+      100% { transform: translate(0, 0) rotate(0deg); }
+    }
+
+    @keyframes neon-glow {
+      0% { filter: drop-shadow(0 0 6px #ff007f) drop-shadow(0 0 12px #ff007f); }
+      20% { filter: drop-shadow(0 0 6px #00f0ff) drop-shadow(0 0 12px #00f0ff); }
+      40% { filter: drop-shadow(0 0 6px #ffdd00) drop-shadow(0 0 12px #ffdd00); }
+      60% { filter: drop-shadow(0 0 6px #00ff66) drop-shadow(0 0 12px #00ff66); }
+      80% { filter: drop-shadow(0 0 6px #7b00ff) drop-shadow(0 0 12px #7b00ff); }
+      100% { filter: drop-shadow(0 0 6px #ff007f) drop-shadow(0 0 12px #ff007f); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 漂浮背景容器 -->
+  <div id="floating-bg"></div>
+
+  <!-- 用於滿版紙花特效 -->
+  <canvas id="confetti-canvas"></canvas>
+
+  <div class="app-container">
+    <!-- 標題 -->
+    <div class="header">
+      <i class="fa-solid fa-hands-holding-heart header-icon"></i>
+      <h1 class="header-title">感恩罐｜GratitudeJar</h1>
+    </div>
+
+    <p class="subtitle">寫下一件今天值得感謝的班級日常或學生好事：</p>
+
+    <!-- 主要互動 -->
+    <div class="main-grid">
+      <!-- 左側輸入表單 -->
+      <div class="form-column">
+        <!-- 感恩人姓名欄位 -->
+        <div class="input-group">
+          <label class="input-label" for="student-name">
+            <i class="fa-solid fa-user-tag" style="color: var(--accent-gold);"></i> 感恩人姓名
+          </label>
+          <input type="text" id="student-name" class="input-box" placeholder="例如：李虞（選填，不填將顯示快樂鯉魚）" maxlength="15">
+        </div>
+
+        <!-- 感恩說明欄位 -->
+        <div class="input-group">
+          <label class="input-label" for="gratitude-input">
+            <i class="fa-solid fa-heart-circle-check" style="color: var(--text-pink);"></i> 感恩說明
+          </label>
+          <input type="text" id="gratitude-input" class="input-box" placeholder="例如：泰格今天主動借我橡皮擦，並微笑說不客氣！" maxlength="150">
+        </div>
+
+        <button id="btn-add" class="btn-submit">
+          <i class="fa-solid fa-paper-plane"></i> 投入感恩罐
+        </button>
+      </div>
+
+      <!-- 右側感恩罐 -->
+      <div class="jar-wrapper" id="jar-click" title="點擊感恩罐隨機抽出卡片">
+        <div class="jar-cap"></div>
+        <div class="jar-body" id="jar-body-el">
+          <div class="jar-label">
+            <div class="jar-label-title">感恩罐</div>
+            <div class="jar-label-count"><span id="card-count">0</span> 張卡片</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 下方按鈕 -->
+    <div class="action-row">
+      <button class="btn-action" onclick="exportToExcel()">
+        <i class="fa-solid fa-file-export"></i>
+        <span>匯出 Excel</span>
+      </button>
+      
+      <button class="btn-action" onclick="triggerImport()">
+        <i class="fa-solid fa-file-import"></i>
+        <span>匯入 Excel</span>
+      </button>
+      <input type="file" id="excel-file-input" accept=".xlsx, .xls" style="display: none;" onchange="importFromExcel(event)">
+
+      <button class="btn-action" onclick="openManageModal()">
+        <i class="fa-solid fa-list-check"></i>
+        <span>管理卡片</span>
+      </button>
+    </div>
+
+    <!-- 底部資訊 -->
+    <div class="info-bar">
+      <i class="fa-solid fa-wand-magic-sparkles"></i>
+      <span>點擊感恩罐，即可隨機抽出一張卡片回顧喔！資料會儲存在瀏覽器中。</span>
+    </div>
+  </div>
+
+  <!-- 頁尾 -->
+  <footer class="site-footer">
+    <div class="fb-link-container">
+      <a href="https://www.facebook.com/happyliyuchilltiger/" target="_blank" rel="noopener noreferrer" class="fb-link">
+        <i class="fa-brands fa-facebook"></i>
+        <span>快樂鯉魚秋老虎</span>
+      </a>
+    </div>
+    <div class="copyright">
+      Copyright &copy; Liyuchiutiger Gongminshen
+    </div>
+  </footer>
+
+  <!-- ==================== 彈出視窗（Modals） ==================== -->
+  
+  <!-- 1. 隨機抽卡視窗 -->
+  <div id="draw-modal" class="modal-overlay" onclick="closeModal('draw-modal')">
+    <div class="modal-box" onclick="event.stopPropagation()">
+      <div class="modal-title">
+        <i class="fa-solid fa-wand-magic-sparkles" style="color: var(--accent-gold);"></i> 抽取感恩小卡
+      </div>
+      <div class="note-paper">
+        <div id="draw-name" class="note-author"></div>
+        <div id="draw-text" class="note-text"></div>
+        <div id="draw-date" class="note-date"></div>
+      </div>
+      <div class="modal-buttons">
+        <button class="btn-secondary" onclick="drawCard()">再抽一張</button>
+        <button class="btn-close" onclick="closeModal('draw-modal')">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. 管理卡片視窗 -->
+  <div id="manage-modal" class="modal-overlay" onclick="closeModal('manage-modal')">
+    <div class="modal-box" onclick="event.stopPropagation()" style="max-width: 550px;">
+      <div class="modal-title">
+        <i class="fa-solid fa-list-check" style="color: var(--primary-brown);"></i> 管理所有卡片
+      </div>
+      
+      <div class="card-list-container" id="manage-list">
+        <!-- JS 動態生成 -->
+      </div>
+
+      <div class="modal-buttons" style="justify-content: space-between;">
+        <button class="btn-secondary" style="color: #d9534f; border-color: #d9534f;" onclick="clearAllCards()">全部清除</button>
+        <button class="btn-close" onclick="closeModal('manage-modal')">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. 編輯卡片視窗 (z-index 疊加至最上層) -->
+  <div id="edit-modal" class="modal-overlay" onclick="closeModal('edit-modal')" style="z-index: 10002;">
+    <div class="modal-box" onclick="event.stopPropagation()">
+      <div class="modal-title">
+        <i class="fa-solid fa-pen-to-square" style="color: var(--accent-gold);"></i> 編輯感恩卡片
+      </div>
+      
+      <div class="form-column" style="margin-top: 15px;">
+        <div class="input-group">
+          <label class="input-label" for="edit-name">
+            <i class="fa-solid fa-user-tag" style="color: var(--accent-gold);"></i> 感恩人姓名
+          </label>
+          <input type="text" id="edit-name" class="input-box" placeholder="例如：小明（選填）" maxlength="15">
+        </div>
+        <div class="input-group">
+          <label class="input-label" for="edit-text">
+            <i class="fa-solid fa-heart-circle-check" style="color: var(--text-pink);"></i> 感恩說明
+          </label>
+          <input type="text" id="edit-text" class="input-box" placeholder="例如：今天主動借同學橡皮擦" maxlength="150">
+        </div>
+      </div>
+
+      <div class="modal-buttons" style="margin-top: 25px;">
+        <button class="btn-close" onclick="saveEditedCard()">儲存修改</button>
+        <button class="btn-secondary" onclick="closeModal('edit-modal')">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 吉祥物 -->
+  <div id="mascot" class="mascot-container" title="可任意移動我唷！">
+    <img src="image/LiyuChillGuy.svg" alt="LiyuChillGuy" onerror="handleMascotError(this)">
+  </div>
+
+
+  <!-- ==================== 程式邏輯 (JavaScript) ==================== -->
+  <script>
+    // ==================== 音效生成系統 (Web Audio API) ====================
+    let audioCtx = null;
+
+    function getAudioContext() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      return audioCtx;
+    }
+
+    // 投入卡片與編輯儲存音效 (Clink)
+    function playClinkSound() {
+      try {
+        const ctx = getAudioContext();
+        const now = ctx.currentTime;
+        
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(880, now);
+        osc.frequency.exponentialRampToValueAtTime(1567.98, now + 0.05);
+        
+        const oscRes = ctx.createOscillator();
+        const gainRes = ctx.createGain();
+        oscRes.type = 'triangle';
+        oscRes.frequency.setValueAtTime(440, now);
+        oscRes.frequency.exponentialRampToValueAtTime(659.25, now + 0.1);
+
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+
+        gainRes.gain.setValueAtTime(0.05, now);
+        gainRes.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        oscRes.connect(gainRes);
+        gainRes.connect(ctx.destination);
+
+        osc.start(now);
+        osc.stop(now + 0.35);
+
+        oscRes.start(now);
+        oscRes.stop(now + 0.2);
+      } catch (e) {
+        console.warn("音效播放失敗: ", e);
+      }
+    }
+
+    // 抽卡特效音
+    function playMagicSound() {
+      try {
+        const ctx = getAudioContext();
+        const now = ctx.currentTime;
+        const notes = [261.63, 329.63, 392.00, 523.25, 659.25, 783.99, 1046.50];
+        
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.05);
+          
+          gain.gain.setValueAtTime(0.06, now + idx * 0.05);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.05 + 0.35);
+          
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          
+          osc.start(now + idx * 0.05);
+          osc.stop(now + idx * 0.05 + 0.4);
+        });
+
+        setTimeout(() => {
+          const oscPop = ctx.createOscillator();
+          const gainPop = ctx.createGain();
+          oscPop.type = 'triangle';
+          oscPop.frequency.setValueAtTime(150, ctx.currentTime);
+          oscPop.frequency.exponentialRampToValueAtTime(350, ctx.currentTime + 0.12);
+          gainPop.gain.setValueAtTime(0.15, ctx.currentTime);
+          gainPop.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.15);
+          oscPop.connect(gainPop);
+          gainPop.connect(ctx.destination);
+          oscPop.start();
+          oscPop.stop(ctx.currentTime + 0.15);
+        }, notes.length * 50);
+
+      } catch (e) {
+        console.warn("音效播放失敗: ", e);
+      }
+    }
+
+
+    // ==================== 慢速漂浮背景生成器 (Font Awesome 2倍尺寸) ====================
+    function createFloatingBackground() {
+      const bg = document.getElementById('floating-bg');
+      
+      // 背景漂浮專用的 Font Awesome Class 清單
+      const faIcons = [
+        'fa-solid fa-heart',
+        'fa-regular fa-heart',
+        'fa-solid fa-star',
+        'fa-regular fa-star',
+        'fa-solid fa-moon',
+        'fa-regular fa-moon',
+        'fa-solid fa-clover',
+        'fa-solid fa-cloud',
+        'fa-solid fa-sun'
+      ];
+      
+      // 具質感的輕盈配色 (透明度經特別計算以確保高雅質感)
+      const colors = [
+        'rgba(255, 192, 203, 0.25)', 
+        'rgba(255, 218, 224, 0.25)', 
+        'rgba(240, 225, 255, 0.25)', 
+        'rgba(230, 240, 255, 0.25)', 
+        'rgba(255, 250, 215, 0.25)', 
+        'rgba(255, 238, 215, 0.25)'
+      ];
+      
+      const elementCount = 20; // 放大兩倍後，維持適中的漂浮密度以確保質感
+
+      for (let i = 0; i < elementCount; i++) {
+        const item = document.createElement('i');
+        const randomIcon = faIcons[Math.floor(Math.random() * faIcons.length)];
+        item.className = `${randomIcon} float-item`;
+        
+        // 放大為原本 2 倍的尺寸：24px 至 60px
+        const size = Math.random() * 36 + 24; 
+        const color = colors[Math.floor(Math.random() * colors.length)];
+        const duration = Math.random() * 25 + 25; // 25s 至 50s 緩慢優雅爬升
+        const delay = Math.random() * -50; 
+        const startX = Math.random() * 100; // 水平隨機分佈
+        const drift = (Math.random() * 160 - 80) + 'px'; // 左右隨機漂移幅寬
+        const rotation = (Math.random() * 360) + 'deg'; // 自轉旋轉度數
+
+        item.style.setProperty('--size', `${size}px`);
+        item.style.setProperty('--color', color);
+        item.style.setProperty('--duration', `${duration}s`);
+        item.style.setProperty('--drift', drift);
+        item.style.setProperty('--rotation', rotation);
+        
+        item.style.left = `${startX}vw`;
+        item.style.animationDelay = `${delay}s`;
+        
+        bg.appendChild(item);
+      }
+    }
+
+
+    // ==================== 紙花彩帶特效 (Canvas Confetti) ====================
+    const canvas = document.getElementById('confetti-canvas');
+    const ctx = canvas.getContext('2d');
+    let confettiList = [];
+    let animationFrameId = null;
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    class Confetti {
+      constructor() {
+        this.x = Math.random() * canvas.width;
+        this.y = -20 - Math.random() * 50;
+        this.size = Math.random() * 8 + 6;
+        this.color = `hsl(${Math.random() * 360}, 85%, 65%)`;
+        this.speedX = Math.random() * 3 - 1.5;
+        this.speedY = Math.random() * 4 + 3;
+        this.rotation = Math.random() * 360;
+        this.rotationSpeed = Math.random() * 4 - 2;
+      }
+      update() {
+        this.x += this.speedX;
+        this.y += this.speedY;
+        this.rotation += this.rotationSpeed;
+      }
+      draw() {
+        ctx.save();
+        ctx.translate(this.x, this.y);
+        ctx.rotate(this.rotation * Math.PI / 180);
+        ctx.fillStyle = this.color;
+        ctx.fillRect(-this.size / 2, -this.size / 2, this.size, this.size);
+        ctx.restore();
+      }
+    }
+
+    function startConfetti() {
+      confettiList = [];
+      for (let i = 0; i < 90; i++) {
+        confettiList.push(new Confetti());
+      }
+      if (animationFrameId) cancelAnimationFrame(animationFrameId);
+      animateConfetti();
+    }
+
+    function animateConfetti() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      let alive = false;
+      confettiList.forEach(c => {
+        c.update();
+        c.draw();
+        if (c.y < canvas.height) alive = true;
+      });
+      if (alive) {
+        animationFrameId = requestAnimationFrame(animateConfetti);
+      } else {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+    }
+
+
+    // ==================== 主應用邏輯 ====================
+    let cards = [];
+    let editingCardId = null;
+
+    try {
+      const stored = localStorage.getItem('class_gratitude_cards_v2');
+      if (stored) {
+        cards = JSON.parse(stored);
+      }
+    } catch (e) {
+      console.error("無法載入本地資料", e);
+    }
+
+    const studentNameInput = document.getElementById('student-name');
+    const gratitudeInput = document.getElementById('gratitude-input');
+    const btnAdd = document.getElementById('btn-add');
+    const cardCountSpan = document.getElementById('card-count');
+    const jarClick = document.getElementById('jar-click');
+    const jarBodyEl = document.getElementById('jar-body-el');
+
+    function saveAndRefresh() {
+      localStorage.setItem('class_gratitude_cards_v2', JSON.stringify(cards));
+      cardCountSpan.textContent = cards.length;
+    }
+    cardCountSpan.textContent = cards.length;
+
+    btnAdd.addEventListener('click', () => {
+      const name = studentNameInput.value.trim() || "快樂鯉魚";
+      const text = gratitudeInput.value.trim();
+
+      if (!text) {
+        alert("請先輸入感恩說明唷！");
+        return;
+      }
+
+      triggerFlyAnimation(() => {
+        const now = new Date();
+        const dateString = `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, '0')}/${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+        cards.push({
+          id: Date.now(),
+          name: name,
+          text: text,
+          date: dateString
+        });
+
+        saveAndRefresh();
+        gratitudeInput.value = '';
+        studentNameInput.value = '';
+
+        playClinkSound();
+
+        jarClick.style.transform = 'scale(1.1)';
+        setTimeout(() => { jarClick.style.transform = ''; }, 200);
+      });
+    });
+
+    gratitudeInput.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') btnAdd.click();
+    });
+
+    function triggerFlyAnimation(callback) {
+      const flyEl = document.createElement('div');
+      flyEl.className = 'flying-note';
+      flyEl.innerHTML = '<i class="fa-solid fa-envelope"></i>';
+      document.body.appendChild(flyEl);
+
+      const startRect = btnAdd.getBoundingClientRect();
+      const endRect = jarBodyEl.getBoundingClientRect();
+
+      flyEl.style.left = `${startRect.left + startRect.width / 2 - 15}px`;
+      flyEl.style.top = `${startRect.top}px`;
+
+      requestAnimationFrame(() => {
+        flyEl.style.left = `${endRect.left + endRect.width / 2 - 15}px`;
+        flyEl.style.top = `${endRect.top + endRect.height / 2 - 15}px`;
+        flyEl.style.transform = 'scale(0.2) rotate(360deg)';
+        flyEl.style.opacity = '0.3';
+      });
+
+      setTimeout(() => {
+        flyEl.remove();
+        callback();
+      }, 700);
+    }
+
+    jarClick.addEventListener('click', () => {
+      if (cards.length === 0) {
+        alert("感恩罐目前空空的，快填寫好感恩說明投入吧！");
+        return;
+      }
+      drawCard();
+    });
+
+    function drawCard() {
+      if (cards.length === 0) {
+        document.getElementById('draw-name').textContent = "";
+        document.getElementById('draw-text').innerHTML = "<em>罐子空了唷！</em>";
+        document.getElementById('draw-date').textContent = "";
+        return;
+      }
+      
+      const randomIndex = Math.floor(Math.random() * cards.length);
+      const selectedCard = cards[randomIndex];
+      
+      document.getElementById('draw-name').textContent = `【${selectedCard.name || '快樂鯉魚'}】`;
+      document.getElementById('draw-text').textContent = selectedCard.text;
+      document.getElementById('draw-date').textContent = selectedCard.date;
+      
+      document.getElementById('draw-modal').style.display = 'flex';
+      playMagicSound();
+      startConfetti();
+    }
+
+    function closeModal(modalId) {
+      document.getElementById(modalId).style.display = 'none';
+    }
+
+    function openManageModal() {
+      const listContainer = document.getElementById('manage-list');
+      listContainer.innerHTML = '';
+
+      if (cards.length === 0) {
+        listContainer.innerHTML = '<div style="text-align: center; color: #b5a391; padding: 25px;">目前感恩罐中尚無卡片。</div>';
+      } else {
+        [...cards].reverse().forEach(card => {
+          const item = document.createElement('div');
+          item.className = 'card-item';
+          item.innerHTML = `
+            <div class="card-item-content">
+              <div class="card-item-header">
+                <span class="card-item-name"><i class="fa-solid fa-user-tag"></i> ${escapeHtml(card.name || '快樂鯉魚')}</span>
+              </div>
+              <div class="card-item-text">${escapeHtml(card.text)}</div>
+              <div class="card-item-date"><i class="fa-regular fa-clock"></i> ${card.date}</div>
+            </div>
+            <div class="card-item-actions">
+              <button class="btn-edit-item" onclick="openEditModal(${card.id})" title="編輯卡片">
+                <i class="fa-solid fa-pen"></i>
+              </button>
+              <button class="btn-delete" onclick="deleteCard(${card.id})" title="刪除卡片">
+                <i class="fa-solid fa-trash-can"></i>
+              </button>
+            </div>
+          `;
+          listContainer.appendChild(item);
+        });
+      }
+
+      document.getElementById('manage-modal').style.display = 'flex';
+    }
+
+    function openEditModal(id) {
+      const card = cards.find(c => c.id === id);
+      if (!card) return;
+
+      editingCardId = id;
+      document.getElementById('edit-name').value = card.name === "快樂鯉魚" ? "" : card.name;
+      document.getElementById('edit-text').value = card.text;
+
+      document.getElementById('edit-modal').style.display = 'flex';
+    }
+
+    function saveEditedCard() {
+      const name = document.getElementById('edit-name').value.trim() || "快樂鯉魚";
+      const text = document.getElementById('edit-text').value.trim();
+
+      if (!text) {
+        alert("感恩說明不能為空白唷！");
+        return;
+      }
+
+      const cardIndex = cards.findIndex(c => c.id === editingCardId);
+      if (cardIndex !== -1) {
+        cards[cardIndex].name = name;
+        cards[cardIndex].text = text;
+        
+        saveAndRefresh();
+        closeModal('edit-modal');
+        playClinkSound(); 
+        openManageModal(); 
+      }
+    }
+
+    function deleteCard(id) {
+      if (confirm("確定要刪除這張卡片嗎？")) {
+        cards = cards.filter(card => card.id !== id);
+        saveAndRefresh();
+        openManageModal();
+      }
+    }
+
+    function clearAllCards() {
+      if (confirm("確定要徹底清除「所有」感恩卡片嗎？清空後將無法還原！")) {
+        cards = [];
+        saveAndRefresh();
+        openManageModal();
+      }
+    }
+
+    function escapeHtml(text) {
+      const map = {
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#039;'
+      };
+      return text.replace(/[&<>"']/g, function(m) { return map[m]; });
+    }
+
+    // ==================== Excel 匯入與匯出 ====================
+
+    function exportToExcel() {
+      if (cards.length === 0) {
+        alert("感恩罐裡目前沒有卡片可以匯出喔！");
+        return;
+      }
+      
+      const excelData = cards.map((card, index) => ({
+        "編號": index + 1,
+        "感恩人姓名": card.name || "快樂鯉魚",
+        "感恩說明": card.text,
+        "時間": card.date
+      }));
+
+      const worksheet = XLSX.utils.json_to_sheet(excelData);
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, "班級感恩卡");
+      
+      XLSX.writeFile(workbook, `班級感恩卡_${new Date().toISOString().slice(0,10)}.xlsx`);
+    }
+
+    function triggerImport() {
+      document.getElementById('excel-file-input').click();
+    }
+
+    function importFromExcel(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, { type: 'array' });
+          const firstSheetName = workbook.SheetNames[0];
+          const worksheet = workbook.Sheets[firstSheetName];
+          const jsonData = XLSX.utils.sheet_to_json(worksheet);
+
+          let importCount = 0;
+          jsonData.forEach(row => {
+            const name = row["感恩人姓名"] || row["天使姓名"] || row["姓名"] || row["學生姓名"] || "快樂鯉魚";
+            const text = row["感恩說明"] || row["感恩事項"] || row["內容"] || Object.values(row)[2] || Object.values(row)[1];
+            const date = row["時間"] || row["日期"] || new Date().toLocaleDateString();
+
+            if (text && typeof text === 'string' && text.trim() !== '') {
+              cards.push({
+                id: Date.now() + importCount,
+                name: String(name).trim(),
+                text: String(text).trim(),
+                date: String(date)
+              });
+              importCount++;
+            }
+          });
+
+          if (importCount > 0) {
+            saveAndRefresh();
+            alert(`成功匯入 ${importCount} 張卡片！`);
+          } else {
+            alert("未偵測到有效的欄位資訊。請確定首行包含「感恩人姓名」與「感恩說明」等標題。");
+          }
+        } catch (error) {
+          console.error(error);
+          alert("檔案解析失敗，請確認是否為規格正確的 Excel 格式檔案 (.xlsx)");
+        }
+      };
+      reader.readAsArrayBuffer(file);
+      event.target.value = '';
+    }
+
+    // ==================== 吉祥物處理 (拖曳 & 備用圖樣) ====================
+
+    function handleMascotError(img) {
+      img.style.display = 'none';
+      const container = img.parentElement;
+      container.innerHTML = `
+        <div class="mascot-fallback">
+          <i class="fa-solid fa-fish" style="font-size: 1.8rem; margin-bottom: 2px;"></i>
+          <span style="font-size: 10px; font-weight: bold; letter-spacing: 0.5px;">ChillGuy</span>
+        </div>
+      `;
+    }
+
+    const mascot = document.getElementById('mascot');
+    let isDragging = false;
+    let startX, startY;
+    let initialLeft, initialTop;
+
+    mascot.addEventListener('mousedown', dragStart);
+    document.addEventListener('mousemove', dragMove);
+    document.addEventListener('mouseup', dragEnd);
+
+    mascot.addEventListener('touchstart', dragStart, { passive: false });
+    document.addEventListener('touchmove', dragMove, { passive: false });
+    document.addEventListener('touchend', dragEnd);
+
+    function dragStart(e) {
+      isDragging = true;
+      getAudioContext(); 
+      
+      const clientX = e.type.startsWith('touch') ? e.touches[0].clientX : e.clientX;
+      const clientY = e.type.startsWith('touch') ? e.touches[0].clientY : e.clientY;
+      
+      const rect = mascot.getBoundingClientRect();
+      startX = clientX;
+      startY = clientY;
+      initialLeft = rect.left;
+      initialTop = rect.top;
+      
+      mascot.style.left = `${initialLeft}px`;
+      mascot.style.top = `${initialTop}px`;
+      mascot.style.bottom = 'auto';
+      mascot.style.right = 'auto';
+      mascot.style.position = 'fixed';
+      
+      if (e.type === 'touchstart') {
+        e.preventDefault();
+      }
+    }
+
+    function dragMove(e) {
+      if (!isDragging) return;
+      
+      const clientX = e.type.startsWith('touch') ? e.touches[0].clientX : e.clientX;
+      const clientY = e.type.startsWith('touch') ? e.touches[0].clientY : e.clientY;
+      
+      const dx = clientX - startX;
+      const dy = clientY - startY;
+      
+      let newLeft = initialLeft + dx;
+      let newTop = initialTop + dy;
+      
+      const rect = mascot.getBoundingClientRect();
+      const maxX = window.innerWidth - rect.width;
+      const maxY = window.innerHeight - rect.height;
+      
+      newLeft = Math.max(0, Math.min(newLeft, maxX));
+      newTop = Math.max(0, Math.min(newTop, maxY));
+      
+      mascot.style.left = `${newLeft}px`;
+      mascot.style.top = `${newTop}px`;
+      
+      if (e.type === 'touchmove') {
+        e.preventDefault();
+      }
+    }
+
+    function dragEnd() {
+      isDragging = false;
+    }
+
+    // 網頁載入完成後初始化漂浮背景
+    window.addEventListener('DOMContentLoaded', () => {
+      createFloatingBackground();
+    });
+  </script>
+</body>
+</html>
